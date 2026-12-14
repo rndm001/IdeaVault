@@ -17,6 +17,9 @@
     }
     canvas { display: block; width: 100vw; height: 100vh; }
 
+    /* Uncomment to turn on subtitles and final title */
+    #subtitle, #finalTitleWrap { display: none !important; }
+
     /* 하단 한글 자막 */
     #subtitle {
       position: fixed;
@@ -307,13 +310,13 @@
         text = "중요한 건 계속 그려가고 있다는 것";
         visible = true;
       } 
-      // else if (t >= 19.8 && t < 23.6) {
-      //   text = "결국에 남는 것은 내가 그린 삶의 궤적뿐";
-      //   visible = true;
-      // } else if (t >= 24.0 && t < 27.3) {
-      //   text = "결국 중요한 건 했는가, 하지 않았는가.";
-      //   visible = true;
-      // }
+      else if (t >= 19.8 && t < 23.6) {
+        text = "결국에 남는 것은 내가 그린 삶의 궤적뿐";
+        visible = true;
+      } else if (t >= 24.0 && t < 27.3) {
+        text = "결국 중요한 건 했는가, 하지 않았는가.";
+        visible = true;
+      }
 
       subtitleEl.innerHTML = text;
       subtitleEl.style.opacity = visible ? 1 : 0;
