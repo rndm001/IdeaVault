@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>My Life Trajectory - Butterfly</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #060811;
+      color: #f4f4f8;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+    canvas { display: block; width: 100vw; height: 100vh; }
+
+    /* 하단 한글 자막 */
+    #subtitle {
+      position: fixed;
+      bottom: 7.5vh;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      font-size: clamp(12px, 2.3vh, 21px);
+      font-weight: 300;
+      letter-spacing: 0.04em;
+      line-height: 1.5;
+      color: rgba(255, 255, 255, 0.92);
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+      width: 90%;
+      z-index: 2;
+    }
+
+    /* 마지막 정지 화면 중앙 Apple Liquid Glass 영문 타이틀 (3초 동안 천천히 등장) */
+    #finalTitleWrap {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.95);
+      padding: 6vh 9vw;
+      pointer-events: none;
+      opacity: 0;
+      filter: blur(16px);
+      transition: opacity 2.8s cubic-bezier(0.37, 0, 0.63, 1),
+                  transform 3.0s cubic-bezier(0.25, 0.1, 0.25, 1),
+                  filter 3.0s cubic-bezier(0.25, 0.1, 0.25, 1);
+      z-index: 3;
+      text-align: center;
+    }
+    #finalTitleWrap::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      backdrop-filter: blur(12px) saturate(170%) brightness(1.08);
+      -webkit-backdrop-filter: blur(12px) saturate(170%) brightness(1.08);
+      mask-image: radial-gradient(ellipse 66% 62% at 50% 50%, rgba(0,0,0,0.96) 20%, transparent 75%);
+      -webkit-mask-image: radial-gradient(ellipse 66% 62% at 50% 50%, rgba(0,0,0,0.96) 20%, transparent 75%);
+      z-index: -1;
+    }
+    #finalTitleWrap.visible {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+      filter: blur(0px);
+    }
+
+    .glass-text {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Helvetica Neue', sans-serif;
+      white-space: nowrap;
+      background-image: linear-gradient(
+        115deg,
+        rgba(255, 255, 255, 0.92) 0%,
+        rgba(220, 236, 255, 0.76) 38%,
+        rgba(255, 255, 255, 1.0) 50%,
+        rgba(225, 240, 255, 0.78) 62%,
+        rgba(255, 255, 255, 0.94) 100%
+      );
+      background-size: 220% 100%;
+      background-position: 100% 0%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      -webkit-text-stroke: 1.1px rgba(255, 255, 255, 0.52);
+      filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.58))
+              drop-shadow(0 0 28px rgba(215, 235, 255, 0.35));
+    }
+    #finalTitleWrap.visible .glass-text {
+      animation: glassSweep 3.6s ease-in-out 0.4s forwards;
+    }
+    @keyframes glassSweep {
+      0% { background-position: 100% 0%; }
+      100% { background-position: 0% 0%; }
+    }
+
+    .glass-line1 {
+      font-size: clamp(22px, min(7.6vh, 4.9vw), 76px);
+      font-weight: 400;
+      letter-spacing: -0.015em;
+      margin-bottom: 1.2vh;
+      line-height: 1.15;
+    }
+    .glass-line2 {
+      font-size: clamp(32px, min(11.5vh, 8.6vw), 118px);
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      line-height: 1.08;
+    }
+
+    /* 재생 전 중앙 시작 버튼 */
+    #startOverlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 5;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #startOverlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    #playBtn {
+      padding: 14px 34px;
+      font-size: 16px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      color: rgba(255, 255, 255, 0.95);
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 999px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      cursor: pointer;
+      transition: transform 0.25s ease, background 0.25s ease;
+    }
+    #playBtn:hover {
+      background: rgba(255, 255, 255, 0.2);
+      transform: scale(1.04);
+    }
+
+    /* 우측 하단 컨트롤: 평소·녹화 중엔 완전히 숨기고, 종료 후 마우스를 올릴 때만 표시 */
+    #controls {
+      position: fixed;
+      bottom: 18px;
+      right: 22px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      opacity: 0;
+      transition: opacity 0.3s;
+      z-index: 4;
+    }
+    body:not(.playing) #controls:hover { opacity: 0.95; }
+    body.playing #controls {
+      opacity: 0 !important;
+      pointer-events: none;
+    }
+    #controls button {
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.24);
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    #controls button:hover { background: rgba(255,255,255,0.24); }
+    #timer { font-size: 12px; color: rgba(255,255,255,0.65); font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  <div id="subtitle"></div>
+
+  <div id="finalTitleWrap">
+    <div class="glass-text glass-line1">Never think it’s too late.</div>
+    <div class="glass-text glass-line2">Just begin.</div>
+  </div>
+
+  <div id="startOverlay">
+    <button id="playBtn">▶ 재생</button>
+  </div>
+
+  <div id="controls">
+    <span id="timer">00.0s / 32.5s</span>
+    <button id="replayBtn">다시 재생</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const subtitleEl = document.getElementById('subtitle');
+    const finalTitleWrap = document.getElementById('finalTitleWrap');
+    const startOverlay = document.getElementById('startOverlay');
+    const playBtn = document.getElementById('playBtn');
+    const timerEl = document.getElementById('timer');
+    const replayBtn = document.getElementById('replayBtn');
+
+    const DURATION = 32.5;
+    let startTime = 0;
+    let currentT = 0;
+    let isPlaying = false;
+    let rafId = null;
+
+    let width, height, dpr;
+    function resize() {
+      dpr = window.devicePixelRatio || 1;
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', () => {
+      resize();
+      if (!isPlaying) renderFrame(currentT);
+    });
+    resize();
+
+    const clamp01 = (v) => Math.max(0, Math.min(1, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const easeInOutCubic = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+
+    function findStartAngle() {
+      let lo = 1.2, hi = 1.5;
+      for (let i = 0; i < 30; i++) {
+        const mid = (lo + hi) * 0.5;
+        const val = Math.exp(Math.cos(mid)) - 2 * Math.cos(4 * mid);
+        if (val > 0) lo = mid; else hi = mid;
+      }
+      return (lo + hi) * 0.5;
+    }
+    const T_START = findStartAngle();
+
+    // 1겹 나비 곡선
+    function getCurvePoint(u) {
+      const x = lerp(-3.3, 3.3, u);
+      const t = T_START + 2 * Math.PI * u;
+      const r = Math.exp(Math.cos(t)) - 2 * Math.cos(4 * t);
+      const scale = 0.58;
+      const y = r * Math.sin(t) * scale;
+      const z = r * Math.cos(t) * scale;
+      return { x, y, z };
+    }
+
+    const TOTAL_SAMPLES = 900;
+    const CHUNK_SIZE = 15;
+    const curvePoints = [];
+    for (let i = 0; i <= TOTAL_SAMPLES; i++) {
+      curvePoints.push(getCurvePoint(i / TOTAL_SAMPLES));
+    }
+
+    function createProjector(phi, theta, persp) {
+      const camDir = {
+        x: Math.cos(theta) * Math.cos(phi),
+        y: Math.cos(theta) * Math.sin(phi),
+        z: Math.sin(theta)
+      };
+      const R = { x: -Math.sin(phi), y: Math.cos(phi), z: 0 };
+      const U = {
+        x: camDir.y * R.z - camDir.z * R.y,
+        y: camDir.z * R.x - camDir.x * R.z,
+        z: camDir.x * R.y - camDir.y * R.x
+      };
+      const scalePx = Math.min(width / 9.2, height / 6.2);
+      const D = 10.0;
+
+      return (p) => {
+        const px = p.x * R.x + p.y * R.y + p.z * R.z;
+        const py = p.x * U.x + p.y * U.y + p.z * U.z;
+        const pz = p.x * camDir.x + p.y * camDir.y + p.z * camDir.z;
+        const factor = D / (D - pz * persp);
+        return {
+          x: width / 2 + px * scalePx * factor,
+          y: height / 2 - py * scalePx * factor
+        };
+      };
+    }
+
+    function drawLine3D(proj, p1, p2, color, lineWidth = 1.2) {
+      const a = proj(p1);
+      const b = proj(p2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+
+    function updateSubtitles(t) {
+      let text = "";
+      let visible = false;
+
+      if (t >= 6.8 && t < 10.8) {
+        text = "세상의 타임라인에서 어긋난 것 같고, 궤적이 어지러워 보여도";
+        visible = true;
+      } else if (t >= 11.2 && t < 15.2) {
+        text = "중요한 건 계속 그려가고 있다는 것";
+        visible = true;
+      } 
+      // else if (t >= 19.8 && t < 23.6) {
+      //   text = "결국에 남는 것은 내가 그린 삶의 궤적뿐";
+      //   visible = true;
+      // } else if (t >= 24.0 && t < 27.3) {
+      //   text = "결국 중요한 건 했는가, 하지 않았는가.";
+      //   visible = true;
+      // }
+
+      subtitleEl.innerHTML = text;
+      subtitleEl.style.opacity = visible ? 1 : 0;
+
+      finalTitleWrap.classList.toggle('visible', t >= 27.6);
+    }
+
+    function renderFrame(t) {
+      currentT = t;
+      timerEl.textContent = `${t.toFixed(1).padStart(4, '0')}s / 32.5s`;
+      updateSubtitles(t);
+
+      const bgGrad = ctx.createRadialGradient(width/2, height/2, 20, width/2, height/2, Math.max(width, height) * 0.72);
+      bgGrad.addColorStop(0, '#0f1426');
+      bgGrad.addColorStop(1, '#04060d');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      const drift = clamp01(t / 14.8);
+      const basePhi = lerp(-75 * Math.PI / 180, -69 * Math.PI / 180, drift);
+      const camTurn = easeInOutCubic(clamp01((t - 14.8) / 5.2));
+      const phi = lerp(basePhi, 0, camTurn);
+      const theta = lerp(16 * Math.PI / 180, 0, camTurn);
+      const persp = lerp(1.0, 0.0, camTurn);
+
+      const proj = createProjector(phi, theta, persp);
+
+      const axesIn = easeOutCubic(clamp01(t / 2.8));
+      const timeFade = 1.0 - easeInOutCubic(clamp01((t - 17.2) / 2.6));
+      const planeFadeOut = 1.0 - easeInOutCubic(clamp01((t - 23.1) / 1.1));
+      const planeSize = 2.25 * axesIn;
+      const xPlane = -3.3;
+
+      ctx.save();
+
+      const planeAlpha = axesIn * 0.28 * planeFadeOut;
+      if (planeAlpha > 0.005) {
+        const c1 = proj({ x: xPlane, y: -planeSize, z: -planeSize });
+        const c2 = proj({ x: xPlane, y:  planeSize, z: -planeSize });
+        const c3 = proj({ x: xPlane, y:  planeSize, z:  planeSize });
+        const c4 = proj({ x: xPlane, y: -planeSize, z:  planeSize });
+
+        ctx.fillStyle = `rgba(140, 175, 255, ${0.03 * axesIn * planeFadeOut})`;
+        ctx.beginPath();
+        ctx.moveTo(c1.x, c1.y);
+        ctx.lineTo(c2.x, c2.y);
+        ctx.lineTo(c3.x, c3.y);
+        ctx.lineTo(c4.x, c4.y);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = `rgba(180, 200, 240, ${planeAlpha * 0.8})`;
+        ctx.lineWidth = 1.0;
+        ctx.stroke();
+
+        drawLine3D(proj, { x: xPlane, y: -planeSize, z: 0 }, { x: xPlane, y: planeSize, z: 0 }, `rgba(180, 200, 240, ${planeAlpha})`, 1.0);
+        drawLine3D(proj, { x: xPlane, y: 0, z: -planeSize }, { x: xPlane, y: 0, z: planeSize }, `rgba(180, 200, 240, ${planeAlpha})`, 1.0);
+
+        const labelPos = proj({ x: xPlane, y: -planeSize + 0.16, z: planeSize - 0.24 });
+        ctx.font = '500 13px sans-serif';
+        ctx.fillStyle = `rgba(210, 225, 255, ${axesIn * 0.65 * planeFadeOut})`;
+        ctx.fillText('My Life', labelPos.x, labelPos.y);
+      }
+
+      if (timeFade > 0.005) {
+        const xEnd = lerp(-3.3, 3.8, axesIn);
+        drawLine3D(proj, { x: -3.5, y: 0, z: 0 }, { x: xEnd, y: 0, z: 0 }, `rgba(130, 175, 255, ${0.55 * axesIn * timeFade})`, 1.5);
+
+        for (let tick = -2.4; tick <= 3.2; tick += 0.8) {
+          if (tick <= xEnd - 0.15) {
+            const p = proj({ x: tick, y: 0, z: 0 });
+            ctx.fillStyle = `rgba(140, 185, 255, ${0.42 * axesIn * timeFade})`;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        const tx = proj({ x: xEnd + 0.16, y: 0, z: 0 });
+        ctx.font = '500 13px sans-serif';
+        ctx.fillStyle = `rgba(150, 190, 255, ${0.75 * axesIn * timeFade})`;
+        ctx.fillText('Time', tx.x + 4, tx.y + 4);
+      }
+      ctx.restore();
+
+      const drawProgress = clamp01((t - 3.5) / 17.25);
+      const activeCount = Math.floor(drawProgress * TOTAL_SAMPLES);
+
+      if (activeCount > 1) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        const pulseFade = 1.0 - clamp01((t - 27.0) / 0.6);
+        const outroGlow = t > 20.75 ? 1 + 0.14 * Math.sin((t - 20.75) * 2.2) * pulseFade : 1;
+
+        for (let start = 0; start < activeCount; start += CHUNK_SIZE) {
+          const end = Math.min(start + CHUNK_SIZE, activeCount);
+          const ratio = ((start + end) * 0.5) / TOTAL_SAMPLES;
+
+          const rCol = Math.round(lerp(95, 255, ratio));
+          const gCol = Math.round(lerp(195, 165, Math.sin(ratio * Math.PI * 0.85)));
+          const bCol = Math.round(lerp(255, 190, ratio));
+
+          ctx.strokeStyle = `rgba(${rCol}, ${gCol}, ${bCol}, 0.9)`;
+          ctx.lineWidth = lerp(2.2, 2.8, camTurn) * outroGlow;
+          ctx.shadowColor = `rgba(${rCol}, ${gCol}, ${bCol}, 0.45)`;
+          ctx.shadowBlur = 10 * outroGlow;
+
+          ctx.beginPath();
+          const p0 = proj(curvePoints[start]);
+          ctx.moveTo(p0.x, p0.y);
+          for (let i = start + 1; i <= end; i++) {
+            const p = proj(curvePoints[i]);
+            ctx.lineTo(p.x, p.y);
+          }
+          ctx.stroke();
+        }
+
+        if (drawProgress < 1.0) {
+          const head = proj(curvePoints[activeCount]);
+          ctx.fillStyle = '#ffffff';
+          ctx.shadowColor = '#ffe0f0';
+          ctx.shadowBlur = 16;
+          ctx.beginPath();
+          ctx.arc(head.x, head.y, 4.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    function loop(now) {
+      if (!isPlaying) return;
+      const t = Math.min(DURATION, (now - startTime) / 1000);
+      renderFrame(t);
+
+      if (t < DURATION) {
+        rafId = requestAnimationFrame(loop);
+      } else {
+        isPlaying = false;
+        document.body.classList.remove('playing');
+      }
+    }
+
+    function startAnimation() {
+      if (rafId) cancelAnimationFrame(rafId);
+      finalTitleWrap.classList.remove('visible');
+      startOverlay.classList.add('hidden');
+      document.body.classList.add('playing');
+      isPlaying = true;
+      startTime = performance.now();
+      rafId = requestAnimationFrame(loop);
+    }
+
+    playBtn.addEventListener('click', startAnimation);
+    replayBtn.addEventListener('click', startAnimation);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        startAnimation();
+      }
+    });
+
+    // 처음 열었을 때는 0.0초 정지 상태로 대기
+    renderFrame(0);
+  </script>
+</body>
+</html>
